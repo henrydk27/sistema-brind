@@ -68,7 +68,7 @@ server {
     listen [::]:80;
     server_name $DOMINIO;
 
-    client_max_body_size 2m;
+    client_max_body_size 8m;
 
     location / {
         $AUTH

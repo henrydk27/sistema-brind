@@ -46,7 +46,7 @@ server {
     # Responde pelo nome e também pelo IP da VM
     server_name $NOME $IP;
 
-    client_max_body_size 2m;
+    client_max_body_size 8m;
 
     location / {
         $AUTH

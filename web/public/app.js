@@ -131,6 +131,7 @@ const rotas = [
   [/^#\/pedidos\/(\d+)$/, (m) => telaPedido(Number(m[1]))],
   [/^#\/pedidos$/, () => telaPedidos()],
   [/^#\/brindes$/, () => telaBrindes()],
+  [/^#\/brindes\/(\d+)$/, (m) => telaBrinde(Number(m[1]))],
   [/^#\/estoque$/, () => telaEstoque()],
   [/^#\/clientes$/, () => telaClientes()],
   [/^#\/config$/, () => (ehAdmin() ? telaConfig() : semPermissao())],
@@ -504,67 +505,243 @@ function desenharAcoesStatus(p, salvarAntes) {
 }
 
 // ===========================================================================
-// Tela: brindes
+// Tela: brindes (cards com foto)
 // ===========================================================================
+const urlImagem = (p) => (p.imagem_versao ? `/api/produtos/${p.id}/imagem?v=${encodeURIComponent(p.imagem_versao)}` : null);
+const faltando = (p) => [!p.codigo && 'código', p.valor === null && 'valor', p.peso_kg === null && 'peso'].filter(Boolean);
+const estoqueBaixo = (p) => p.ativo && p.estoque <= p.estoque_minimo;
+const SEM_FOTO = '<div class="sem-foto"><span>🎁</span><small>Sem foto</small></div>';
+
 async function telaBrindes() {
   const mostrarInativos = sessionStorage.getItem('inativos') === '1';
   const lista = await api(`/produtos?inativos=${mostrarInativos ? 1 : 0}`);
   $('#app').innerHTML = `
-    <div class="pagina-topo"><h1>Brindes</h1>
+    <div class="pagina-topo"><h1>Brindes <span class="mudo contagem">${lista.length}</span></h1>
       <div class="acoes"><button class="btn primario" id="novo">+ Cadastrar brinde</button></div></div>
-    <div class="cartao">
-      <div class="filtros"><input id="filtro" type="search" placeholder="Filtrar por código ou descrição…">
-        <label class="check"><input type="checkbox" id="inativos" ${mostrarInativos ? 'checked' : ''}> Mostrar inativos</label></div>
-      <div class="tabela-wrap"><table class="tabela">
-        <thead><tr><th>Código</th><th>Descrição</th><th>UN</th><th class="num">Valor</th><th class="num">Peso (kg)</th><th class="num">Estoque</th><th class="num">Mínimo</th><th></th></tr></thead>
-        <tbody>${lista.length ? lista.map((p) => `
-          <tr data-id="${p.id}" class="${p.ativo ? '' : 'inativo'}" data-busca="${esc(`${p.codigo || ''} ${p.descricao}`.toLowerCase())}">
-            <td><b>${esc(p.codigo || '—')}</b></td>
-            <td class="desc">${esc(p.descricao)}${!p.ativo ? '<small>Inativo</small>' : ''}${!p.codigo || p.valor === null || p.peso_kg === null ? `<small style="color:var(--alerta)">Falta: ${[!p.codigo && 'código', p.valor === null && 'valor', p.peso_kg === null && 'peso'].filter(Boolean).join(', ')}</small>` : ''}</td>
-            <td>${esc(p.unidade)}</td><td class="num">${brl(p.valor)}</td><td class="num">${kg(p.peso_kg)}</td>
-            <td class="num">${p.ativo && p.estoque <= p.estoque_minimo ? `<span class="tag baixo">${qtd(p.estoque)}</span>` : `<b>${qtd(p.estoque)}</b>`}</td>
-            <td class="num">${qtd(p.estoque_minimo)}</td>
-            <td class="direita" style="white-space:nowrap">
-              <button class="btn pequeno" data-mov="${p.id}">Movimentar</button>
-              <button class="btn pequeno" data-hist="${p.id}">Histórico</button>
-              <button class="btn pequeno" data-editar="${p.id}">Editar</button></td>
-          </tr>`).join('') : '<tr><td colspan="8" class="vazio">Nenhum brinde cadastrado.</td></tr>'}</tbody>
-      </table></div>
-    </div>`;
-  const porId = Object.fromEntries(lista.map((p) => [p.id, p]));
-  $('#novo').onclick = () => formBrinde(null);
-  $$('[data-editar]').forEach((b) => (b.onclick = () => formBrinde(porId[b.dataset.editar])));
-  $$('[data-mov]').forEach((b) => (b.onclick = () => formMovimento(porId[b.dataset.mov], lista, telaBrindes)));
-  $$('[data-hist]').forEach((b) => (b.onclick = () => historicoBrinde(porId[b.dataset.hist])));
+    <div class="filtros">
+      <input id="filtro" type="search" placeholder="Buscar por código ou descrição…" value="${esc(sessionStorage.getItem('filtroBrindes') || '')}">
+      <label class="check"><input type="checkbox" id="inativos" ${mostrarInativos ? 'checked' : ''}> Mostrar inativos</label>
+    </div>
+    <div class="cards-brindes">
+      ${lista.map((p) => {
+        const img = urlImagem(p);
+        const falta = faltando(p);
+        return `<a class="card-brinde ${p.ativo ? '' : 'inativo'}" href="#/brindes/${p.id}" data-busca="${esc(`${p.codigo || ''} ${p.descricao}`.toLowerCase())}">
+          <div class="card-foto">${img ? `<img src="${img}" alt="" loading="lazy">` : SEM_FOTO}
+            ${!p.ativo ? '<span class="tag cancelado card-selo">Inativo</span>' : ''}</div>
+          <div class="card-corpo">
+            <div class="card-codigo">${esc(p.codigo || 'SEM CÓDIGO')}</div>
+            <div class="card-desc" title="${esc(p.descricao)}">${esc(p.descricao)}</div>
+            ${falta.length ? `<div class="card-falta">Falta: ${falta.join(', ')}</div>` : ''}
+            <div class="card-rodape">
+              <span class="card-valor">${brl(p.valor)}</span>
+              <span class="tag ${estoqueBaixo(p) ? 'baixo' : 'estoque-ok'}">Estoque ${qtd(p.estoque)}</span>
+            </div>
+          </div>
+        </a>`;
+      }).join('') || '<p class="vazio cartao">Nenhum brinde cadastrado.</p>'}
+    </div>
+    <p class="vazio" id="sem-resultado" hidden>Nenhum brinde encontrado para a busca.</p>`;
+  $('#novo').onclick = () => formNovoBrinde();
   $('#inativos').onchange = (e) => { sessionStorage.setItem('inativos', e.target.checked ? '1' : '0'); telaBrindes(); };
-  $('#filtro').oninput = (e) => { const t = e.target.value.toLowerCase(); $$('tr[data-busca]').forEach((tr) => (tr.hidden = !tr.dataset.busca.includes(t))); };
+  const filtrar = () => {
+    const t = $('#filtro').value.toLowerCase().trim();
+    sessionStorage.setItem('filtroBrindes', t);
+    let visiveis = 0;
+    $$('.card-brinde').forEach((c) => { c.hidden = !c.dataset.busca.includes(t); if (!c.hidden) visiveis++; });
+    $('#sem-resultado').hidden = visiveis > 0 || !lista.length;
+  };
+  $('#filtro').oninput = filtrar;
+  filtrar();
 }
 
-function formBrinde(p) {
-  const novo = !p;
-  p = p || { unidade: 'PC', ativo: 1, estoque_minimo: 0 };
+function camposBrinde(p, { novo = false } = {}) {
+  return `<div class="grade">
+    ${campo('codigo', 'Código Suprens', p.codigo, { attrs: 'style="text-transform:uppercase"' })}
+    ${campo('unidade', 'Unidade', p.unidade, { obrigatorio: true })}
+    ${campo('valor', 'Valor unitário (R$)', paraInput(p.valor), { attrs: 'inputmode="decimal"' })}
+    ${campo('peso_kg', 'Peso unitário (kg)', paraInput(p.peso_kg), { attrs: 'inputmode="decimal"' })}
+    ${campo('estoque_minimo', 'Estoque mínimo', paraInput(p.estoque_minimo), { tipo: 'number', attrs: 'min="0"' })}
+    ${novo ? campo('estoque_inicial', 'Estoque inicial', '', { tipo: 'number', attrs: 'min="0"' }) : ''}
+    <label class="campo inteiro obrigatorio"><span>Descrição (como sai na nota)</span><textarea name="descricao" rows="4">${esc(p.descricao || '')}</textarea></label>
+    <label class="check inteiro"><input type="checkbox" name="ativo" ${p.ativo ? 'checked' : ''}> Ativo (aparece para novos pedidos)</label>
+  </div>`;
+}
+
+function lerCamposBrinde(raiz) {
+  const d = lerForm(raiz);
+  d.valor = numBR(d.valor);
+  d.peso_kg = numBR(d.peso_kg);
+  d.estoque_minimo = numBR(d.estoque_minimo) ?? 0;
+  if ('estoque_inicial' in d) d.estoque_inicial = numBR(d.estoque_inicial);
+  return d;
+}
+
+function formNovoBrinde() {
   modal.abrir({
-    titulo: novo ? 'Cadastrar brinde' : `Editar brinde ${p.codigo || ''}`,
-    corpo: `<div class="grade">
-      ${campo('codigo', 'Código Suprens', p.codigo, { attrs: 'style="text-transform:uppercase"' })}
-      ${campo('unidade', 'Unidade', p.unidade, { obrigatorio: true })}
-      ${campo('valor', 'Valor unitário (R$)', paraInput(p.valor), { attrs: 'inputmode="decimal"' })}
-      ${campo('peso_kg', 'Peso unitário (kg)', paraInput(p.peso_kg), { attrs: 'inputmode="decimal"' })}
-      ${campo('estoque_minimo', 'Estoque mínimo', paraInput(p.estoque_minimo), { tipo: 'number', attrs: 'min="0"' })}
-      ${novo ? campo('estoque_inicial', 'Estoque inicial', '', { tipo: 'number', attrs: 'min="0"' }) : `<label class="campo"><span>Estoque atual</span><input value="${qtd(p.estoque)}" disabled></label>`}
-      <label class="campo inteiro obrigatorio"><span>Descrição (como sai na nota)</span><textarea name="descricao" rows="3">${esc(p.descricao || '')}</textarea></label>
-      <label class="check inteiro"><input type="checkbox" name="ativo" ${p.ativo ? 'checked' : ''}> Ativo (aparece para novos pedidos)</label>
-    </div>${!novo ? '<p class="mudo">Para alterar o estoque use o botão "Movimentar".</p>' : ''}`,
+    titulo: 'Cadastrar brinde',
+    corpo: camposBrinde({ unidade: 'PC', ativo: 1, estoque_minimo: 0 }, { novo: true }) + '<p class="mudo">Depois de salvar, você poderá adicionar a foto.</p>',
     botoes: [
       { texto: 'Cancelar' },
       { texto: 'Salvar', classe: 'primario', acao: async () => {
-        const d = lerForm($('#modal-corpo'));
-        d.valor = numBR(d.valor); d.peso_kg = numBR(d.peso_kg); d.estoque_minimo = numBR(d.estoque_minimo) ?? 0;
-        if ('estoque_inicial' in d) d.estoque_inicial = numBR(d.estoque_inicial);
-        await tentar(() => (novo ? api('/produtos', { metodo: 'POST', corpo: d }) : api(`/produtos/${p.id}`, { metodo: 'PUT', corpo: d })), 'Brinde salvo');
-        telaBrindes();
+        const novo = await tentar(() => api('/produtos', { metodo: 'POST', corpo: lerCamposBrinde($('#modal-corpo')) }), 'Brinde cadastrado');
+        location.hash = `#/brindes/${novo.id}`;
       } },
     ],
+  });
+}
+
+// ---- Página de um brinde -----------------------------------------------------
+async function telaBrinde(id, { editando = false } = {}) {
+  const [p, movs] = await Promise.all([api(`/produtos/${id}`), api(`/estoque/movimentos?produto_id=${id}&limite=100`)]);
+  const img = urlImagem(p);
+  const falta = faltando(p);
+  let sujo = false;
+  saidaPendente = () => editando && sujo;
+
+  const info = (rotulo, valor, classe = '') => `<div class="info ${classe}"><span>${rotulo}</span><b>${valor}</b></div>`;
+
+  $('#app').innerHTML = `
+    <div class="pagina-topo">
+      <h1><a href="#/brindes" class="voltar" title="Voltar para brindes">←</a> ${esc(p.codigo || 'Sem código')}
+        ${!p.ativo ? '<span class="tag cancelado">Inativo</span>' : ''}</h1>
+      <div class="acoes">
+        <button class="btn" id="movimentar">Movimentar estoque</button>
+        ${editando ? '' : '<button class="btn primario" id="editar">Editar informações</button>'}
+      </div>
+    </div>
+    ${falta.length ? `<div class="alerta">Faltam dados para usar em pedidos: <b>${falta.join(', ')}</b>.</div>` : ''}
+
+    <div class="detalhe-brinde">
+      <div class="cartao foto-cartao">
+        <div class="foto-area ${img ? 'tem-foto' : ''}" id="foto-area" title="Clique ou arraste uma imagem para cá">
+          ${img ? `<img src="${img}" alt="Foto de ${esc(p.descricao)}">` : `<div class="sem-foto grande"><span>📷</span><small>Clique ou arraste uma foto aqui</small></div>`}
+          <div class="foto-carregando" hidden>Enviando…</div>
+        </div>
+        <input type="file" id="foto-arquivo" accept="image/jpeg,image/png,image/webp" hidden>
+        <div class="foto-acoes">
+          <button class="btn" id="foto-trocar">${img ? 'Trocar foto' : 'Adicionar foto'}</button>
+          ${img ? '<button class="btn perigo" id="foto-remover">Remover</button>' : ''}
+        </div>
+        <p class="mudo foto-dica">JPG, PNG ou WEBP. A imagem é reduzida automaticamente.</p>
+      </div>
+
+      <div class="detalhe-coluna">
+        <div class="cartao">
+          <h2>Informações</h2>
+          ${editando ? `<form id="form-brinde" autocomplete="off">${camposBrinde(p)}</form>
+            <div class="barra-acoes mt"><span class="espaco"></span>
+              <button class="btn" id="cancelar">Cancelar</button>
+              <button class="btn primario" id="salvar">Salvar</button></div>`
+          : `<p class="descricao-brinde">${esc(p.descricao)}</p>
+            <div class="infos">
+              ${info('Código Suprens', esc(p.codigo || '—'))}
+              ${info('Unidade', esc(p.unidade))}
+              ${info('Valor unitário', brl(p.valor))}
+              ${info('Peso unitário', p.peso_kg === null ? '—' : `${kg(p.peso_kg)} kg`)}
+              ${info('Situação', p.ativo ? 'Ativo' : 'Inativo')}
+              ${info('Atualizado em', dataHora(p.atualizado_em))}
+            </div>`}
+        </div>
+
+        <div class="cartao">
+          <h2>Estoque</h2>
+          <div class="infos">
+            ${info('Saldo atual', `<span class="${estoqueBaixo(p) ? 'texto-perigo' : ''}">${qtd(p.estoque)} ${esc(p.unidade)}</span>`, 'destaque')}
+            ${info('Estoque mínimo', qtd(p.estoque_minimo))}
+            ${info('Situação', estoqueBaixo(p) ? '<span class="tag baixo">Abaixo do mínimo</span>' : '<span class="tag estoque-ok">OK</span>')}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cartao">
+      <h2>Movimentações</h2>
+      <div class="tabela-wrap"><table class="tabela">
+        <thead><tr><th>Data</th><th>Tipo</th><th class="num">Qtd</th><th class="num">Saldo</th><th>Motivo</th><th>Responsável</th></tr></thead>
+        <tbody>${linhasMov(movs, false) || '<tr><td colspan="6" class="vazio">Sem movimentações.</td></tr>'}</tbody>
+      </table></div>
+    </div>
+
+    ${p.pedidos.length ? `<div class="cartao">
+      <h2>Últimos pedidos com este brinde</h2>
+      <div class="tabela-wrap"><table class="tabela">
+        <thead><tr><th>Nº</th><th>Status</th><th>Cliente</th><th class="num">Qtd</th><th>Atualizado</th></tr></thead>
+        <tbody>${p.pedidos.map((x) => `<tr class="clicavel" data-pedido="${x.id}"><td><b>#${x.id}</b></td>
+          <td><span class="tag ${x.status}">${esc(x.status_nome)}</span></td><td>${esc(x.cliente_nome || '—')}</td>
+          <td class="num">${qtd(x.quantidade)}</td><td>${dataHora(x.atualizado_em)}</td></tr>`).join('')}</tbody>
+      </table></div></div>` : ''}`;
+
+  // ---- Ações ----
+  $('#movimentar').onclick = () => formMovimento(p, [p], () => telaBrinde(id, { editando }));
+  $('#editar') && ($('#editar').onclick = () => telaBrinde(id, { editando: true }));
+  $$('[data-pedido]').forEach((tr) => (tr.onclick = () => (location.hash = `#/pedidos/${tr.dataset.pedido}`)));
+
+  if (editando) {
+    const form = $('#form-brinde');
+    form.addEventListener('input', () => (sujo = true));
+    $('#cancelar').onclick = () => {
+      if (sujo && !confirm('Descartar as alterações?')) return;
+      telaBrinde(id);
+    };
+    $('#salvar').onclick = async () => {
+      await tentar(() => api(`/produtos/${id}`, { metodo: 'PUT', corpo: lerCamposBrinde(form) }), 'Brinde atualizado');
+      sujo = false;
+      telaBrinde(id);
+    };
+    form.querySelector('[name=descricao]').focus();
+  }
+
+  // ---- Foto ----
+  const arquivo = $('#foto-arquivo');
+  const area = $('#foto-area');
+  const enviar = async (file) => {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return aviso('Use uma imagem JPG, PNG ou WEBP', 'erro');
+    if (editando && sujo && !confirm('A tela será recarregada e as alterações não salvas serão perdidas. Continuar?')) return;
+    $('.foto-carregando', area).hidden = false;
+    try {
+      let dataUrl;
+      try { dataUrl = await reduzirImagem(file); } catch (e) { aviso(e.message, 'erro'); return; }
+      await tentar(() => api(`/produtos/${id}/imagem`, { metodo: 'PUT', corpo: { imagem: dataUrl } }), 'Foto salva');
+      sujo = false;
+      telaBrinde(id, { editando });
+    } catch { /* aviso já exibido */ } finally {
+      const c = $('.foto-carregando', area); if (c) c.hidden = true;
+    }
+  };
+  $('#foto-trocar').onclick = () => arquivo.click();
+  area.onclick = () => arquivo.click();
+  arquivo.onchange = () => enviar(arquivo.files[0]);
+  area.addEventListener('dragover', (e) => { e.preventDefault(); area.classList.add('arrastando'); });
+  area.addEventListener('dragleave', () => area.classList.remove('arrastando'));
+  area.addEventListener('drop', (e) => { e.preventDefault(); area.classList.remove('arrastando'); enviar(e.dataTransfer.files[0]); });
+  $('#foto-remover') && ($('#foto-remover').onclick = async () => {
+    if (!(await confirmar('Remover foto', 'Remover a foto deste brinde?', { botao: 'Remover', classe: 'perigo' }))) return;
+    await tentar(() => api(`/produtos/${id}/imagem`, { metodo: 'DELETE' }), 'Foto removida');
+    telaBrinde(id, { editando });
+  });
+}
+
+/** Reduz a imagem no navegador (máx. 1000 px, JPEG) antes de enviar. */
+function reduzirImagem(file, max = 1000, qualidade = 0.85) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const escala = Math.min(1, max / Math.max(img.width, img.height));
+      const w = Math.round(img.width * escala), h = Math.round(img.height * escala);
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; // fundo branco para PNG transparente
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', qualidade));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Não foi possível abrir a imagem')); };
+    img.src = url;
   });
 }
 
@@ -602,24 +779,12 @@ function formMovimento(produto, lista, depois) {
 
 const TIPOS_MOV = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste', pedido: 'Pedido', estorno: 'Estorno' };
 const linhasMov = (movs, comProduto) => movs.map((m) => `<tr>
-  <td>${dataHora(m.criado_em)}</td>${comProduto ? `<td><b>${esc(m.codigo || '—')}</b> <span class="mudo">${esc(m.descricao.slice(0, 50))}</span></td>` : ''}
+  <td>${dataHora(m.criado_em)}</td>${comProduto ? `<td><a href="#/brindes/${m.produto_id}"><b>${esc(m.codigo || '—')}</b></a> <span class="mudo">${esc(m.descricao.slice(0, 50))}</span></td>` : ''}
   <td>${TIPOS_MOV[m.tipo] || m.tipo}</td>
   <td class="num" style="color:${m.quantidade < 0 ? 'var(--perigo)' : 'var(--ok)'}">${m.quantidade > 0 ? '+' : ''}${qtd(m.quantidade)}</td>
   <td class="num">${qtd(m.saldo_apos)}</td>
-  <td>${m.pedido_id ? `<a href="#/pedidos/${m.pedido_id}" onclick="document.getElementById('modal').close()">${esc(m.motivo)}</a>` : esc(m.motivo || '')}</td>
+  <td>${m.pedido_id ? `<a href="#/pedidos/${m.pedido_id}">${esc(m.motivo)}</a>` : esc(m.motivo || '')}</td>
   <td>${esc(m.responsavel || '')}</td></tr>`).join('');
-
-async function historicoBrinde(p) {
-  const movs = await api(`/estoque/movimentos?produto_id=${p.id}`);
-  modal.abrir({
-    titulo: `Histórico — ${p.codigo || p.descricao}`,
-    largo: true,
-    corpo: `<p>Estoque atual: <b>${qtd(p.estoque)}</b></p><div class="tabela-wrap"><table class="tabela">
-      <thead><tr><th>Data</th><th>Tipo</th><th class="num">Qtd</th><th class="num">Saldo</th><th>Motivo</th><th>Responsável</th></tr></thead>
-      <tbody>${linhasMov(movs, false) || '<tr><td colspan="6" class="vazio">Sem movimentações.</td></tr>'}</tbody></table></div>`,
-    botoes: [{ texto: 'Fechar' }],
-  });
-}
 
 // ===========================================================================
 // Tela: estoque (movimentações)

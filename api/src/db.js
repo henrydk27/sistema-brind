@@ -115,6 +115,14 @@ CREATE TABLE IF NOT EXISTS pedido_historico (
   criado_em   TEXT NOT NULL
 );
 
+-- Foto de cada brinde, guardada no próprio banco (entra automaticamente nos backups).
+CREATE TABLE IF NOT EXISTS produto_imagens (
+  produto_id    INTEGER PRIMARY KEY REFERENCES produtos(id) ON DELETE CASCADE,
+  tipo          TEXT NOT NULL,
+  dados         BLOB NOT NULL,
+  atualizado_em TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS config (
   chave  TEXT PRIMARY KEY,
   valor  TEXT

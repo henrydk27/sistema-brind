@@ -13,8 +13,13 @@ Sistema web para o time de vendas controlar brindes: cadastro e estoque de brind
 
 ### Brindes
 - Os brindes das planilhas (`brinde.xls`, `BRINDES 2 COM PESO UNITÁRIO.ods` e a aba *Dados_Suporte* da planilha de fatura) são importados automaticamente na primeira inicialização.
-- O botão **+ Cadastrar brinde** cadastra novos itens, e o botão **Editar** altera um item existente: código, descrição, unidade, valor, peso unitário, estoque mínimo e ativo/inativo.
-- Os itens com dados faltando (código, valor ou peso) aparecem marcados na lista.
+- A tela mostra um **card por brinde**, com foto, código, descrição, valor e saldo em estoque. Os itens com estoque baixo ou com dados faltando (código, valor ou peso) aparecem marcados.
+- Ao clicar no card, abre a página do brinde, com:
+  - **foto**: clique ou arraste uma imagem para adicionar ou trocar. Ela é reduzida no navegador e fica guardada no banco, então entra nos backups;
+  - **informações**: o botão **Editar informações** permite alterar código, descrição, unidade, valor, peso, estoque mínimo e ativo/inativo;
+  - **estoque**: saldo e botão **Movimentar estoque**;
+  - **histórico**: as movimentações e os últimos pedidos que usaram o brinde.
+- O botão **+ Cadastrar brinde** cria um item novo e abre a página dele, onde a foto pode ser adicionada.
 
 ### Estoque
 - O saldo é controlado por **movimentações**. Cada uma fica registrada com data, quantidade, saldo após a movimentação, motivo e responsável.

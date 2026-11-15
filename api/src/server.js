@@ -8,7 +8,7 @@ const auth = require('./auth');
 const app = express();
 app.set('trust proxy', 'loopback, uniquelocal'); // atrás do nginx: confia nos proxies da rede interna
 app.disable('x-powered-by');
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '6mb' })); // comporta o envio da foto do brinde (base64)
 
 // ---------------------------------------------------------------------------
 // Utilidades
@@ -262,11 +262,59 @@ api.post('/config/testar-smtp', auth.exigirAdmin, rota(async (req, res) => {
 // ---------------------------------------------------------------------------
 // Rotas — brindes (produtos)
 // ---------------------------------------------------------------------------
+const SQL_PRODUTO = `SELECT p.*, i.atualizado_em AS imagem_versao FROM produtos p
+                     LEFT JOIN produto_imagens i ON i.produto_id = p.id`;
+
 api.get('/produtos', (req, res) => {
   const busca = `%${(req.query.busca || '').trim()}%`;
   const inativos = req.query.inativos === '1';
-  res.json(db.prepare(`SELECT * FROM produtos WHERE (codigo LIKE ? OR descricao LIKE ?) ${inativos ? '' : 'AND ativo = 1'}
-                       ORDER BY ativo DESC, codigo IS NULL, codigo`).all(busca, busca));
+  res.json(db.prepare(`${SQL_PRODUTO} WHERE (p.codigo LIKE ? OR p.descricao LIKE ?) ${inativos ? '' : 'AND p.ativo = 1'}
+                       ORDER BY p.ativo DESC, p.codigo IS NULL, p.codigo`).all(busca, busca));
+});
+
+api.get('/produtos/:id', rota((req, res) => {
+  const p = db.prepare(`${SQL_PRODUTO} WHERE p.id = ?`).get(Number(req.params.id));
+  if (!p) falha(404, 'Brinde não encontrado');
+  // Últimos pedidos que usaram o brinde.
+  p.pedidos = db.prepare(`SELECT pe.id, pe.status, pe.cliente_nome, pe.atualizado_em, SUM(i.quantidade) AS quantidade
+                          FROM pedido_itens i JOIN pedidos pe ON pe.id = i.pedido_id
+                          WHERE i.produto_id = ? GROUP BY pe.id ORDER BY pe.id DESC LIMIT 10`).all(p.id);
+  for (const x of p.pedidos) x.status_nome = STATUS[x.status]?.nome || x.status;
+  res.json(p);
+}));
+
+// ---- Foto do brinde ---------------------------------------------------------
+const TIPOS_IMAGEM = ['image/jpeg', 'image/png', 'image/webp'];
+const IMAGEM_MAX_BYTES = 3 * 1024 * 1024;
+
+api.get('/produtos/:id/imagem', (req, res) => {
+  const img = db.prepare('SELECT tipo, dados, atualizado_em FROM produto_imagens WHERE produto_id = ?').get(Number(req.params.id));
+  if (!img) return res.status(404).end();
+  const etag = `"${Buffer.from(img.atualizado_em).toString('base64url')}"`;
+  res.setHeader('ETag', etag);
+  // A URL leva ?v=<versão>, então pode ficar em cache; troca de foto gera nova URL.
+  res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+  if (req.headers['if-none-match'] === etag) return res.status(304).end();
+  res.type(img.tipo).send(Buffer.from(img.dados));
+});
+
+api.put('/produtos/:id/imagem', rota((req, res) => {
+  const id = Number(req.params.id);
+  if (!db.prepare('SELECT id FROM produtos WHERE id = ?').get(id)) falha(404, 'Brinde não encontrado');
+  const m = /^data:(image\/[a-z+]+);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.imagem || ''));
+  if (!m || !TIPOS_IMAGEM.includes(m[1])) falha(400, 'Envie uma imagem JPG, PNG ou WEBP');
+  const dados = Buffer.from(m[2], 'base64');
+  if (dados.length > IMAGEM_MAX_BYTES) falha(413, 'Imagem muito grande (máximo 3 MB)');
+  const t = agora();
+  db.prepare(`INSERT INTO produto_imagens (produto_id, tipo, dados, atualizado_em) VALUES (?, ?, ?, ?)
+              ON CONFLICT(produto_id) DO UPDATE SET tipo = excluded.tipo, dados = excluded.dados, atualizado_em = excluded.atualizado_em`)
+    .run(id, m[1], dados, t);
+  res.json({ imagem_versao: t });
+}));
+
+api.delete('/produtos/:id/imagem', (req, res) => {
+  db.prepare('DELETE FROM produto_imagens WHERE produto_id = ?').run(Number(req.params.id));
+  res.status(204).end();
 });
 
 function dadosProduto(b) {
