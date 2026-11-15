@@ -134,23 +134,16 @@ sudo htpasswd /etc/nginx/brindes.htpasswd novo_usuario
 
 **Em outro servidor de proxy:** use o modelo [deploy/nginx-dominio.conf](deploy/nginx-dominio.conf). Se você usa o Nginx Proxy Manager, crie um *Proxy Host* apontando para `IP_DA_VM:8080` e ative uma *Access List* com senha.
 
-### 4b. Nome na rede interna (ex.: `http://brindes.local`)
-Para usar só dentro da empresa, sem domínio público, rode na VM:
-```bash
-sudo bash deploy/configurar-nome-local.sh brindes.local
-```
+### 4b. Nome na rede interna (`http://brindes.internal`)
+1. No firewall (pfSense/OPNsense), crie em **Unbound DNS → Host Overrides** a entrada `brindes.internal` apontando para o IP da VM.
+2. Na VM, rode:
+   ```bash
+   sudo bash deploy/configurar-nome-local.sh brindes.internal
+   ```
 
-O script:
-- instala o nginx na porta 80
-- pergunta se o acesso deve ter senha
-- anuncia o nome na rede via mDNS (avahi)
+O script instala o nginx na porta 80 e pergunta se o acesso deve ter senha. O sufixo `.internal` é reservado para redes privadas, então não conflita com domínios reais nem com o mDNS. O acesso é por HTTP, porque não existe certificado público para esses nomes.
 
-Windows 10/11, macOS, Linux e iPhone resolvem nomes `.local` sozinhos. No Android, a resolução depende da versão. Internamente o acesso é por HTTP: certificado gratuito não pode ser emitido para nomes `.local`.
-
-**Se o nome não abrir em algum computador**, use uma destas opções:
-- **DNS do roteador ou firewall:** crie uma entrada `brindes.lan` (ou outro nome) apontando para o IP da VM e rode o script com esse nome. No pfSense ou OPNsense, isso fica em **Unbound DNS → Host Overrides**. Com DNS próprio, prefira não usar `.local`, que é reservado ao mDNS e pode conflitar.
-- **Arquivo hosts do computador:** adicione a linha `IP_DA_VM  brindes.local` em `C:\Windows\System32\drivers\etc\hosts`. É preciso abrir o editor como administrador.
-- **IP direto:** `http://IP_DA_VM` sempre funciona.
+Para usar um nome `.local` sem DNS próprio, o mesmo script também anuncia o nome via mDNS (avahi). Se o nome não abrir em algum computador, `http://IP_DA_VM` sempre funciona.
 
 ### 5. Configurar no sistema
 Abra **Configurações**, informe o e-mail do faturamento e clique em **Testar conexão** para validar o SMTP.

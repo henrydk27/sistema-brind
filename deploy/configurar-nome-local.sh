@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Publica o Controle de Brindes na rede interna com um nome, ex.: http://brindes.local
+# Publica o Controle de Brindes na rede interna com um nome, ex.: http://brindes.internal
 # Instala o nginx (porta 80) como proxy reverso para o container e, para nomes .local,
 # anuncia o nome na rede via mDNS (avahi) — Windows 10/11, macOS e Linux resolvem sozinhos.
 #
-# Uso:  sudo bash deploy/configurar-nome-local.sh brindes.local
+# Uso:  sudo bash deploy/configurar-nome-local.sh brindes.internal   (nome cadastrado no DNS/Unbound)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
