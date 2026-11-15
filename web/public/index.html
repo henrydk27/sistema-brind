@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text y='19' font-size='18'>🎁</text></svg>">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="deslogado">
   <header class="topo">
     <div class="marca">🎁 <span>Controle de Brindes</span></div>
     <nav class="menu">
@@ -15,12 +15,10 @@
       <a href="#/brindes" data-menu="brindes">Brindes</a>
       <a href="#/estoque" data-menu="estoque">Estoque</a>
       <a href="#/clientes" data-menu="clientes">Clientes</a>
-      <a href="#/config" data-menu="config">Configurações</a>
+      <a href="#/usuarios" data-menu="usuarios" data-admin hidden>Usuários</a>
+      <a href="#/config" data-menu="config" data-admin hidden>Configurações</a>
     </nav>
-    <label class="responsavel" title="Seu nome fica registrado no histórico de pedidos e movimentações">
-      <span>Responsável</span>
-      <input id="responsavel" placeholder="Seu nome" autocomplete="name">
-    </label>
+    <div class="usuario-topo" id="usuario-topo"></div>
   </header>
 
   <main id="app"><p class="carregando">Carregando…</p></main>
@@ -35,5 +33,6 @@
 
   <div id="avisos" aria-live="polite"></div>
   <script src="app.js"></script>
+  <script src="auth.js"></script>
 </body>
 </html>

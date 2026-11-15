@@ -14,16 +14,23 @@ const dataHora = (iso) => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyl
 const numBR = (v) => { if (v === null || v === undefined || String(v).trim() === '') return null; const n = Number(String(v).replace(/\./g, (m, i, s) => (s.includes(',') ? '' : m)).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const paraInput = (n) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
 
-const responsavel = () => $('#responsavel').value.trim();
+let USUARIO = null; // usuário logado (definido em auth.js)
+const responsavel = () => USUARIO?.nome || '';
+const ehAdmin = () => USUARIO?.perfil === 'admin';
 
 async function api(caminho, { metodo = 'GET', corpo } = {}) {
   const r = await fetch('/api' + caminho, {
     method: metodo,
+    credentials: 'same-origin',
     headers: corpo ? { 'Content-Type': 'application/json' } : {},
-    body: corpo ? JSON.stringify({ responsavel: responsavel() || null, ...corpo }) : undefined,
+    body: corpo ? JSON.stringify(corpo) : undefined,
   });
   if (r.status === 204) return null;
   const dados = await r.json().catch(() => ({}));
+  if (r.status === 401 && !caminho.startsWith('/auth/')) {
+    sessaoExpirada(); // volta para a tela de login (auth.js)
+    throw new Error(dados.erro || 'Sessão expirada');
+  }
   if (!r.ok) throw new Error(dados.erro || `Erro ${r.status}`);
   return dados;
 }
@@ -126,11 +133,16 @@ const rotas = [
   [/^#\/brindes$/, () => telaBrindes()],
   [/^#\/estoque$/, () => telaEstoque()],
   [/^#\/clientes$/, () => telaClientes()],
-  [/^#\/config$/, () => telaConfig()],
+  [/^#\/config$/, () => (ehAdmin() ? telaConfig() : semPermissao())],
+  [/^#\/usuarios$/, () => (ehAdmin() ? telaUsuarios() : semPermissao())],
 ];
+function semPermissao() {
+  $('#app').innerHTML = '<div class="alerta erro">Somente administradores podem acessar esta tela.</div>';
+}
 
 let saidaPendente = null; // função que avisa se há alterações não salvas
 async function navegar() {
+  if (!USUARIO) return;
   const hash = location.hash || '#/pedidos';
   const menu = hash.split('/')[1];
   $$('.menu a').forEach((a) => a.classList.toggle('ativo', a.dataset.menu === menu));
@@ -138,7 +150,9 @@ async function navegar() {
   for (const [re, fn] of rotas) {
     const m = hash.match(re);
     if (m) {
-      try { await fn(m); } catch (e) { $('#app').innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
+      try { await fn(m); } catch (e) {
+        if (USUARIO) $('#app').innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; // sem usuário = já está na tela de login
+      }
       return;
     }
   }
@@ -738,18 +752,4 @@ async function telaConfig() {
   };
 }
 
-// ===========================================================================
-// Início
-// ===========================================================================
-(async function iniciar() {
-  const r = $('#responsavel');
-  try { r.value = localStorage.getItem('responsavel') || ''; } catch { /* sem storage */ }
-  r.addEventListener('change', () => { try { localStorage.setItem('responsavel', r.value.trim()); } catch { /* sem storage */ } });
-  // Intercepta navegação com alterações não salvas.
-  document.addEventListener('click', (e) => {
-    const a = e.target.closest('a[href^="#"]');
-    if (a && saidaPendente?.() && !confirm('Há alterações não salvas neste pedido. Sair mesmo assim?')) e.preventDefault();
-  }, true);
-  try { await carregarBase(); } catch (e) { $('#app').innerHTML = `<div class="alerta erro">Não foi possível conectar à API: ${esc(e.message)}</div>`; return; }
-  navegar();
-})();
+// A inicialização (login → telas) fica em auth.js, carregado depois deste arquivo.

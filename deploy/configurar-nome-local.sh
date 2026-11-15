@@ -27,7 +27,7 @@ apt-get install -y nginx apache2-utils
 # ---------------------------------------------------------------------------
 verde "[2/3] Configurando o nginx para $NOME…"
 AUTH=""
-read -r -p "Proteger o acesso com usuário e senha? (s/N) " R
+read -r -p "Exigir também uma senha do nginx antes da tela de login? (s/N — o sistema já tem login próprio) " R
 if [ "${R,,}" = "s" ]; then
   SENHAS=/etc/nginx/brindes.htpasswd
   if [ ! -f "$SENHAS" ]; then

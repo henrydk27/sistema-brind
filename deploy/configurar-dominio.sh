@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publica o Controle de Brindes em um domínio, com nginx reverso + HTTPS (Let's Encrypt) + senha de acesso.
+# Publica o Controle de Brindes em um domínio, com nginx reverso + HTTPS (Let's Encrypt).
 # Roda na mesma VM onde os containers estão.
 #
 # Antes de rodar:
@@ -46,16 +46,19 @@ if [ -n "$IP_PUBLICO" ] && [ "$IP_DNS" != "$IP_PUBLICO" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-verde "[3/5] Senha de acesso ao sistema (o sistema ainda não tem login próprio)"
-SENHAS=/etc/nginx/brindes.htpasswd
-if [ -f "$SENHAS" ]; then
-  echo "  Arquivo de senhas já existe. Usuários: $(cut -d: -f1 "$SENHAS" | paste -sd, -)"
-else
-  read -r -p "  Nome de usuário para acessar o sistema: " USUARIO
-  htpasswd -c "$SENHAS" "$USUARIO"
+verde "[3/5] Senha extra no nginx (opcional — o sistema já tem login próprio)"
+AUTH=""
+read -r -p "  Exigir também uma senha do nginx antes da tela de login? (s/N) " R
+if [ "${R,,}" = "s" ]; then
+  SENHAS=/etc/nginx/brindes.htpasswd
+  if [ ! -f "$SENHAS" ]; then
+    read -r -p "  Nome de usuário: " USUARIO
+    htpasswd -c "$SENHAS" "$USUARIO"
+  fi
+  chown root:www-data "$SENHAS"; chmod 640 "$SENHAS"
+  AUTH="auth_basic \"Controle de Brindes\";
+        auth_basic_user_file $SENHAS;"
 fi
-chown root:www-data "$SENHAS"
-chmod 640 "$SENHAS"
 
 # ---------------------------------------------------------------------------
 verde "[4/5] Configurando o nginx…"
@@ -68,9 +71,7 @@ server {
     client_max_body_size 2m;
 
     location / {
-        auth_basic "Controle de Brindes";
-        auth_basic_user_file $SENHAS;
-
+        $AUTH
         proxy_pass http://127.0.0.1:$PORTA_WEB;
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
@@ -98,7 +99,6 @@ if certbot --nginx -d "$DOMINIO" -m "$EMAIL" --agree-tos --no-eff-email --redire
   verde " Pronto!  https://$DOMINIO"
   verde "============================================================"
   echo " O certificado é renovado automaticamente (systemctl list-timers | grep certbot)."
-  echo " Adicionar outro usuário:  sudo htpasswd $SENHAS novo_usuario"
 else
   vermelho "Não foi possível emitir o certificado."
   echo " O site já responde em http://$DOMINIO (sem HTTPS)."

@@ -3,8 +3,11 @@ const path = require('node:path');
 const express = require('express');
 const { db, transacao, agora, getConfig, setConfig } = require('./db');
 const { montarEmail, enviarEmail, testarSmtp, smtpConfigurado } = require('./email');
+const auth = require('./auth');
 
 const app = express();
+app.set('trust proxy', 'loopback, uniquelocal'); // atrás do nginx: confia nos proxies da rede interna
+app.disable('x-powered-by');
 app.use(express.json({ limit: '1mb' }));
 
 // ---------------------------------------------------------------------------
@@ -218,6 +221,18 @@ const api = express.Router();
 
 api.get('/saude', (req, res) => res.json({ ok: true, smtp: smtpConfigurado() }));
 
+// Login, primeiro acesso e administração de usuários.
+api.use(auth.identificar);
+api.use(auth.rotas);
+
+// Daqui para baixo, tudo exige login.
+api.use(auth.exigirLogin);
+// O responsável registrado no histórico é sempre o usuário logado.
+api.use((req, res, next) => {
+  if (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) req.body.responsavel = req.usuario.nome;
+  next();
+});
+
 api.get('/status', (req, res) => res.json(Object.entries(STATUS).map(([id, s]) => ({ id, nome: s.nome }))));
 
 api.get('/painel', (req, res) => {
@@ -229,7 +244,7 @@ api.get('/painel', (req, res) => {
 
 api.get('/config', (req, res) => res.json({ ...getConfig(), smtp_configurado: smtpConfigurado(), smtp_remetente: process.env.SMTP_FROM || process.env.SMTP_USER || null }));
 
-api.put('/config', (req, res) => {
+api.put('/config', auth.exigirAdmin, (req, res) => {
   const b = req.body || {};
   const lista = (v) => (Array.isArray(v) ? v : String(v ?? '').split(/[,;\n]/)).map((s) => String(s).trim()).filter(Boolean);
   const novo = {};
@@ -240,7 +255,7 @@ api.put('/config', (req, res) => {
   res.json(setConfig(novo));
 });
 
-api.post('/config/testar-smtp', rota(async (req, res) => {
+api.post('/config/testar-smtp', auth.exigirAdmin, rota(async (req, res) => {
   try { res.json(await testarSmtp()); } catch (e) { res.json({ ok: false, mensagem: e.message }); }
 }));
 

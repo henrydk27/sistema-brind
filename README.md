@@ -43,7 +43,27 @@ Rascunho → Em separação → Embalado → Pronto p/ faturar → Enviado ao fa
 - Ao marcar **"Salvar/atualizar este cliente no cadastro"**, o cliente fica disponível na busca dos próximos pedidos. A tela **Clientes** permite cadastrar e editar clientes.
 - CFOP, CT, TF, TM e frete aparecem como listas de sugestões, editáveis em Configurações, e também aceitam outro valor digitado.
 - O **peso bruto** é calculado como peso líquido + peso da embalagem. O padrão é 0,5 kg, como na planilha.
-- Todo pedido guarda um histórico de status, com data e responsável. Não há login: o nome digitado no campo **Responsável** (canto superior direito) fica salvo no navegador e é registrado nas ações.
+- Todo pedido guarda um histórico de status, com data e o usuário que fez cada ação.
+
+### Login e usuários
+- **Primeiro acesso:** quando ainda não existe nenhum usuário, o sistema pede para criar o **administrador**.
+- **Perfis:**
+  - **Administrador**: acesso total, inclusive às telas **Usuários** e **Configurações**.
+  - **Usuário**: pedidos, brindes, estoque e clientes.
+- **Tela Usuários** (somente admin): cadastrar, editar, desativar e redefinir senha.
+- **Alterar senha:** cada pessoa troca a própria senha pelo botão **Alterar senha**, no topo.
+- **Sessão:**
+  - expira após 12 horas sem uso;
+  - com **"Manter conectado"**, dura 30 dias;
+  - desativar um usuário ou redefinir a senha dele desconecta essa pessoa na hora.
+- **Segurança:**
+  - as senhas são guardadas criptografadas (scrypt);
+  - depois de várias tentativas erradas, o login fica bloqueado por 15 minutos;
+  - movimentações e mudanças de status são registradas com o nome do usuário logado.
+- **Esqueceu a senha do único administrador?** Rode este comando na VM e acesse o sistema de novo, que ele volta para a tela de primeiro acesso. Os pedidos e o estoque não são apagados:
+  ```bash
+  docker compose exec api node -e "new (require('node:sqlite').DatabaseSync)('/data/brindes.db').exec('DELETE FROM sessoes; DELETE FROM usuarios')"
+  ```
 
 ### E-mail ao faturamento
 O corpo do e-mail traz as mesmas informações da planilha de fatura:
@@ -124,15 +144,15 @@ docker compose up -d
 O script:
 - instala nginx e certbot
 - confere o DNS
-- cria um usuário e senha de acesso, porque o sistema ainda não tem login
+- pergunta se você quer uma senha extra no nginx (opcional, porque o sistema já tem login)
 - emite o HTTPS do Let's Encrypt, com renovação automática
 
-Para adicionar mais usuários:
+Os usuários do sistema são cadastrados na tela **Usuários**. O comando abaixo serve apenas para a senha extra do nginx, se você ativou essa opção:
 ```bash
 sudo htpasswd /etc/nginx/brindes.htpasswd novo_usuario
 ```
 
-**Em outro servidor de proxy:** use o modelo [deploy/nginx-dominio.conf](deploy/nginx-dominio.conf). Se você usa o Nginx Proxy Manager, crie um *Proxy Host* apontando para `IP_DA_VM:8080` e ative uma *Access List* com senha.
+**Em outro servidor de proxy:** use o modelo [deploy/nginx-dominio.conf](deploy/nginx-dominio.conf). Se você usa o Nginx Proxy Manager, crie um *Proxy Host* apontando para `IP_DA_VM:8080`.
 
 ### 4b. Nome na rede interna (`http://brindes.internal`)
 1. No firewall (pfSense/OPNsense), crie em **Unbound DNS → Host Overrides** a entrada `brindes.internal` apontando para o IP da VM.
