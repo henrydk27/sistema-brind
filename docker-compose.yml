@@ -1,0 +1,32 @@
+# Controle de Brindes — sobe a API (Node) e o frontend (nginx).
+# Uso:  cp .env.example .env  (edite o SMTP)  &&  docker compose up -d --build
+# Nome fixo: o volume de dados se chama sempre "brindes_dados", independente do nome da pasta.
+name: brindes
+
+services:
+  api:
+    build: ./api
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      SERVIR_FRONTEND: "false"
+      TZ: America/Sao_Paulo
+    volumes:
+      - dados:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  web:
+    build: ./web
+    ports:
+      - "${PORTA_WEB:-8080}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  dados:

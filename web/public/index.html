@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Controle de Brindes</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text y='19' font-size='18'>🎁</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">🎁 <span>Controle de Brindes</span></div>
+    <nav class="menu">
+      <a href="#/pedidos" data-menu="pedidos">Pedidos</a>
+      <a href="#/brindes" data-menu="brindes">Brindes</a>
+      <a href="#/estoque" data-menu="estoque">Estoque</a>
+      <a href="#/clientes" data-menu="clientes">Clientes</a>
+      <a href="#/config" data-menu="config">Configurações</a>
+    </nav>
+    <label class="responsavel" title="Seu nome fica registrado no histórico de pedidos e movimentações">
+      <span>Responsável</span>
+      <input id="responsavel" placeholder="Seu nome" autocomplete="name">
+    </label>
+  </header>
+
+  <main id="app"><p class="carregando">Carregando…</p></main>
+
+  <dialog id="modal">
+    <form method="dialog" class="modal-caixa" id="modal-form">
+      <header><h2 id="modal-titulo"></h2><button type="button" class="fechar" data-fechar aria-label="Fechar">✕</button></header>
+      <div id="modal-corpo"></div>
+      <footer id="modal-rodape"></footer>
+    </form>
+  </dialog>
+
+  <div id="avisos" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

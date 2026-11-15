@@ -1,0 +1,181 @@
+{
+  "produtos": [
+    {
+      "codigo": "ME1.215",
+      "descricao": "PORTA RASCUNHO COMPOSTO DE CAIXA EM PAPEL TRIPLEX 250G IMPRESSO A 4X0CORES E MIOLO COM 800 FOLHAS EM PAPEL OFF-SET 60G IMPRESSO PRETO",
+      "valor": 11.3,
+      "unidade": "PC",
+      "peso_kg": null
+    },
+    {
+      "codigo": "ME1.257",
+      "descricao": "CADERNO COMPOSTO DE CAPA E CONTRACAPA 170G, 4X0 CORES, COM LAMINACAO BRILHO FRENTE, EMPASTANDO COM PAPELPARANA+LAMINA DE APRESENTACAO 4X4 CORES COUCHE 150G+80 FOLHAS PAUTADAS IGUAIS, OFF-SET 75G ACABAMENTO WIRE-O PRA TAM 235X165MM",
+      "valor": 18.3,
+      "unidade": "PC",
+      "peso_kg": null
+    },
+    {
+      "codigo": "BRN48",
+      "descricao": "GARRAFA TERMICA",
+      "valor": 37.9,
+      "unidade": "PC",
+      "peso_kg": null
+    },
+    {
+      "codigo": "BRN45",
+      "descricao": "SACOLA TERMICA",
+      "valor": 20.9,
+      "unidade": "PC",
+      "peso_kg": null
+    },
+    {
+      "codigo": "BRN51",
+      "descricao": "GARRAFA TERMICA DOURADA",
+      "valor": 37.9,
+      "unidade": "PC",
+      "peso_kg": 0.32
+    },
+    {
+      "codigo": "BRN30",
+      "descricao": "REGUA EM ACO INOX LIGA 30 4 - ESCOVADO TAM.221X32MM ESPESSURA 0,8MM GRAVADO EM BAIXO RELEVO 02 CORES (PRETO E VERMELHO) FRENTE E VERSO CANTORETO/PONTA OVALADA COM FURO DE Ø 5,1MM",
+      "valor": 8.3,
+      "unidade": "PC",
+      "peso_kg": 0.4
+    },
+    {
+      "codigo": "BRN29",
+      "descricao": "SACOLAS TNT TERMICA",
+      "valor": 19.5,
+      "unidade": "PC",
+      "peso_kg": 0.8
+    },
+    {
+      "codigo": "BRN17",
+      "descricao": "TRENA DE 3 METROS",
+      "valor": 11.4,
+      "unidade": "PC",
+      "peso_kg": 0.1
+    },
+    {
+      "codigo": "BRN52",
+      "descricao": "AROMATIZANTE PREMIUM 6,5C MX6,5CM (IMPRESSAO E CORTE PERSONALIZADA) FRAGANCIA DE MALBEC",
+      "valor": 3.1,
+      "unidade": "PC",
+      "peso_kg": 0.01
+    },
+    {
+      "codigo": "BRN53",
+      "descricao": "CONJUNTO CANETA E LAPISEIRA EM ESTOJO DE CARTONAGEM COM PLACA CENTRALPARA PERSONALIZAÇÃO. CANETA/LAPISEIRA METAL INTEIRA COLORIDA COM DETALHES PRATA,CLIP METAL COM DUAS “LINHAS” E NA “PONTA” SUPERIOR DETALHE DE UMA LINHA NO MEIO. POSSUI TRÊS ANÉIS ABAIXO DO CLIP,ANEL CENTRALIZADO E ANEL INFERIOR E ACIONAM POR GIRO. ESTOJOREVESTIDA COM ESPUMA NA PARTE INTERNA.OMATIZANTES PREMIUM 6,5CMX6,5CM",
+      "valor": 48.9,
+      "unidade": "PC",
+      "peso_kg": null
+    },
+    {
+      "codigo": "BRN26",
+      "descricao": "CANETA GRAVACAO DUAS CORES",
+      "valor": 2.6,
+      "unidade": "PC",
+      "peso_kg": null
+    },
+    {
+      "codigo": "MM77.84",
+      "descricao": "EXPOSITOR DIPLAY BALCAO",
+      "valor": 65.01,
+      "unidade": "PC",
+      "peso_kg": 1.09
+    },
+    {
+      "codigo": "BRN55",
+      "descricao": "MOUSE PADS ERGOMETRICO",
+      "valor": 14.9,
+      "unidade": "PC",
+      "peso_kg": 0.02
+    },
+    {
+      "codigo": "BRN46",
+      "descricao": "MOUSE PADS",
+      "valor": 11.9,
+      "unidade": "PC",
+      "peso_kg": 0.14
+    },
+    {
+      "codigo": "BRN56",
+      "descricao": "CANETAS",
+      "valor": 2.6,
+      "unidade": "PC",
+      "peso_kg": 0.01
+    },
+    {
+      "codigo": "BRN54",
+      "descricao": "KIT CHURRASCO 4 PEÇAS GRAVADOS",
+      "valor": 99.9,
+      "unidade": "PC",
+      "peso_kg": 0.94
+    },
+    {
+      "codigo": "BRN59",
+      "descricao": "GUARDA CHUVA GRADO DOS DOIS LADOS",
+      "valor": 48.9,
+      "unidade": "PC",
+      "peso_kg": 0.34
+    },
+    {
+      "codigo": "BRN60",
+      "descricao": "GARRAFA PLASTICA 700 ML",
+      "valor": 27.76,
+      "unidade": "PC",
+      "peso_kg": null
+    },
+    {
+      "codigo": null,
+      "descricao": "CHAVEIRO",
+      "valor": null,
+      "unidade": "PC",
+      "peso_kg": 0.01
+    }
+  ],
+  "listas": {
+    "cfop": [
+      "6910",
+      "5910",
+      "6107"
+    ],
+    "ct": [
+      "2810",
+      "5110",
+      "3010",
+      "2310",
+      "2100",
+      "2410",
+      "3610",
+      "2210",
+      "6110",
+      "2110",
+      "7110",
+      "2910",
+      "3310",
+      "2510",
+      "5600"
+    ],
+    "tf": [
+      "7250",
+      "5208",
+      "4410",
+      "5210",
+      "4119",
+      "4206",
+      "6574",
+      "4400",
+      "7246",
+      "4120",
+      "7251",
+      "5213",
+      "4409",
+      "4207",
+      "4351"
+    ],
+    "tm": [
+      "301"
+    ]
+  }
+}
