@@ -159,6 +159,8 @@ const CONFIG_PADRAO = {
   ct: [],
   tf: [],
   tm: ['301'],
+  icms_uf_origem: 'SP',
+  icms_aliquotas: {}, // só as UFs alteradas; o restante vem de icms.js (ALIQUOTAS_PADRAO)
 };
 
 function getConfig() {

@@ -136,6 +136,10 @@ table.tabela { width: 100%; border-collapse: collapse; background: #fff; }
 .totais div { text-align: right; }
 .totais span { display: block; font-size: 12px; color: var(--suave); }
 .totais b { font-size: 16px; }
+.totais.icms { border-top: 1px dashed var(--borda); padding-top: 10px; }
+.totais.icms b { font-size: 14px; }
+.grade-icms { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+.grade-icms small { color: var(--perigo); }
 
 .historico { list-style: none; margin: 0; padding: 0; }
 .historico li { padding: 6px 0; border-bottom: 1px dashed var(--borda); font-size: 13px; }

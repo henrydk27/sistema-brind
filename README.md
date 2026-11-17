@@ -77,6 +77,14 @@ O corpo do e-mail traz as mesmas informações da planilha de fatura:
 - tabela de itens com código, descrição, valor unitário, UN, quantidade, peso unitário, peso líquido e valor total
 - total geral, peso líquido geral e peso bruto geral
 - observações e solicitante
+- **estimativa de ICMS** conforme a UF do cliente (veja abaixo)
+
+### ICMS (estimativa)
+Com base na UF do cliente e no total dos itens, o pedido e o e-mail mostram:
+- **ICMS interestadual**: 7% saindo do Sul/Sudeste (exceto ES) para N, NE, CO e ES; 12% nos demais casos. Se o destino for o mesmo estado da origem, aplica a alíquota interna.
+- **Alíquota interna do destino** e **DIFAL** (interna do destino − interestadual), com os valores em R$.
+
+A UF de origem (padrão SP) e as alíquotas internas dos 27 estados ficam em **Configurações → ICMS**, editáveis pelo administrador. Os valores iniciais são as alíquotas modais de 2026 e devem ser conferidos com a tabela usada pelo faturamento (incluindo FCP, quando for o caso). É uma estimativa para conferência, não substitui o cálculo do emissor da nota.
 
 Os destinatários (e a cópia) são definidos em **Configurações**. O servidor SMTP é definido no `.env`.
 

@@ -4,6 +4,25 @@ const nodemailer = require('nodemailer');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const kg = (n) => Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+const pct = (n) => `${Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+
+/** Linhas do quadro de ICMS (estimativa) para HTML e texto. */
+function linhasIcms(i) {
+  if (!i) return [['ICMS:', 'UF de destino não informada ou inválida — calcular manualmente']];
+  if (i.operacao === 'interna') {
+    return [
+      ['OPERAÇÃO:', `Interna (${i.origem} → ${i.destino})`],
+      ['ICMS:', `${pct(i.aliquota)} sobre ${brl(i.base)} = ${brl(i.valor_icms)}`],
+    ];
+  }
+  return [
+    ['OPERAÇÃO:', `Interestadual (${i.origem} → ${i.destino})`],
+    ['ICMS INTERESTADUAL:', `${pct(i.interestadual)} sobre ${brl(i.base)} = ${brl(i.valor_icms)}`],
+    [`ALÍQUOTA INTERNA ${i.destino}:`, pct(i.interna_destino)],
+    ['DIFAL:', `${pct(i.interna_destino)} − ${pct(i.interestadual)} = ${pct(i.difal_aliquota)} sobre ${brl(i.base)} = ${brl(i.valor_difal)}`],
+  ];
+}
+
 const qtd = (n) => Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
 function smtpConfigurado() {
@@ -121,6 +140,12 @@ function montarEmail(p) {
     ${linhaCab('PESO BRUTO GERAL:', `${kg(p.totais.peso_bruto)} kg`)}
   </table>
 
+  <h3 style="margin:18px 0 4px;color:#1f3b57;font-size:14px">ICMS (estimativa)</h3>
+  <table style="border-collapse:collapse">
+    ${linhasIcms(p.icms).map(([r, v]) => linhaCab(r, v)).join('')}
+  </table>
+  <p style="margin:4px 0 0;color:#777;font-size:11px">Calculado sobre o total dos itens, com as alíquotas cadastradas no sistema. Conferir antes de emitir a nota.</p>
+
   ${p.observacoes ? `<p style="margin-top:16px"><b>Observações:</b><br>${esc(p.observacoes).replace(/\n/g, '<br>')}</p>` : ''}
   ${p.solicitante ? `<p style="margin-top:8px"><b>Solicitante:</b> ${esc(p.solicitante)}</p>` : ''}
   <p style="margin-top:24px;color:#888;font-size:11px">E-mail gerado automaticamente pelo Controle de Brindes.</p>
@@ -145,6 +170,9 @@ function montarEmail(p) {
     `TOTAL GERAL: ${brl(p.totais.valor)}`,
     `PESO LÍQUIDO GERAL: ${kg(p.totais.peso_liquido)} kg`,
     `PESO BRUTO GERAL: ${kg(p.totais.peso_bruto)} kg`,
+    '',
+    'ICMS (estimativa - conferir antes de emitir):',
+    ...linhasIcms(p.icms).map(([r, v]) => `${r} ${v}`),
     p.observacoes ? `\nOBSERVAÇÕES: ${p.observacoes}` : null,
     p.solicitante ? `SOLICITANTE: ${p.solicitante}` : null,
   ].filter((l) => l !== null).join('\n');

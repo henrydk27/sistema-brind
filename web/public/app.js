@@ -113,6 +113,33 @@ let STATUS_LISTA = [];
 async function carregarBase() {
   [CONFIG, STATUS_LISTA] = await Promise.all([api('/config'), api('/status')]);
 }
+// ---- ICMS (mesma regra de api/src/icms.js) --------------------------------
+const UFS = ['AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB', 'PE',
+  'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO'];
+const SUL_SUDESTE_SEM_ES = ['SP', 'RJ', 'MG', 'PR', 'SC', 'RS'];
+const pct = (n) => `${Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+function calcularIcms(ufDestino, base) {
+  const destino = String(ufDestino || '').trim().toUpperCase();
+  const origem = String(CONFIG.icms_uf_origem || 'SP').toUpperCase();
+  const tabela = { ...(CONFIG.icms_padrao || {}), ...(CONFIG.icms_aliquotas || {}) };
+  if (!UFS.includes(destino) || !(destino in tabela)) return null;
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const interna = Number(tabela[destino]);
+  if (origem === destino) return { origem, destino, operacao: 'interna', aliquota: interna, valor_icms: r2(base * interna / 100) };
+  const inter = SUL_SUDESTE_SEM_ES.includes(origem) && !SUL_SUDESTE_SEM_ES.includes(destino) ? 7 : 12;
+  const difal = Math.max(0, r2(interna - inter));
+  return { origem, destino, operacao: 'interestadual', interestadual: inter, interna_destino: interna,
+    difal_aliquota: difal, valor_icms: r2(base * inter / 100), valor_difal: r2(base * difal / 100) };
+}
+function quadroIcms(uf, base) {
+  const i = calcularIcms(uf, base);
+  if (!i) return '<p class="mudo">ICMS: informe a UF do cliente para calcular.</p>';
+  if (i.operacao === 'interna') return `<div><span>ICMS (${i.origem} → ${i.destino}, interna ${pct(i.aliquota)})</span><b>${brl(i.valor_icms)}</b></div>`;
+  return `<div><span>ICMS interestadual ${i.origem} → ${i.destino} (${pct(i.interestadual)})</span><b>${brl(i.valor_icms)}</b></div>
+    <div><span>Alíquota interna ${i.destino}</span><b>${pct(i.interna_destino)}</b></div>
+    <div><span>DIFAL (${pct(i.interna_destino)} − ${pct(i.interestadual)} = ${pct(i.difal_aliquota)})</span><b>${brl(i.valor_difal)}</b></div>`;
+}
+
 const nomeStatus = (id) => STATUS_LISTA.find((s) => s.id === id)?.nome || id;
 const FLUXO = ['rascunho', 'em_separacao', 'embalado', 'pronto', 'enviado_faturamento', 'nf_emitida', 'despachado'];
 
@@ -309,6 +336,7 @@ async function telaPedido(id) {
         </div>` : ''}
         <div class="tabela-wrap"><table class="tabela" id="tabela-itens"></table></div>
         <div class="totais" id="totais"></div>
+        <div class="totais icms" id="icms" title="Estimativa enviada no e-mail ao faturamento"></div>
       </div>
 
       <div class="colunas">
@@ -355,6 +383,7 @@ async function telaPedido(id) {
       <div><span>Peso líquido geral</span><b>${kg(tp)} kg</b></div>
       <div><span>Peso bruto geral</span><b>${kg(tp + pesoEmb)} kg</b></div>
       <div><span>Total geral</span><b>${brl(tv)}</b></div>`;
+    $('#icms').innerHTML = quadroIcms(form.cliente_uf.value, tv);
     $$('#tabela-itens input').forEach((inp) => (inp.onchange = () => {
       const v = inp.dataset.k === 'quantidade' ? Number(inp.value) : numBR(inp.value);
       itens[inp.dataset.idx][inp.dataset.k] = v ?? 0;
@@ -364,6 +393,7 @@ async function telaPedido(id) {
   }
   desenharItens();
   form.peso_embalagem.addEventListener('input', desenharItens);
+  form.cliente_uf.addEventListener('input', desenharItens);
   form.addEventListener('input', () => (sujo = true));
 
   if (editavelItens) {
@@ -895,6 +925,18 @@ async function telaConfig() {
           <label class="check"><input type="checkbox" name="permitir_estoque_negativo" ${c.permitir_estoque_negativo ? 'checked' : ''}> Permitir iniciar a separação mesmo sem estoque suficiente (o saldo fica negativo)</label>
         </div>
       </div>
+      <div class="cartao"><h2>ICMS</h2>
+        <p class="mudo">Usado na estimativa de ICMS e DIFAL do pedido e do e-mail ao faturamento. Interestadual: 7% do Sul/Sudeste (exceto ES) para N, NE, CO e ES; 12% nos demais casos. Confira as alíquotas internas com a tabela do faturamento (inclua o FCP se ele for considerado).</p>
+        <div class="grade">${campo('icms_uf_origem', 'UF de origem (emitente)', c.icms_uf_origem, { attrs: 'maxlength="2" style="text-transform:uppercase"' })}</div>
+        <div class="grade-icms mt">
+          ${UFS.map((uf) => {
+            const padrao = c.icms_padrao?.[uf];
+            const v = c.icms_aliquotas?.[uf] ?? padrao;
+            return `<label class="campo"><span>${uf}${v !== padrao ? ` <small title="Alterado (padrão ${pct(padrao)})">●</small>` : ''}</span>
+              <input data-icms="${uf}" value="${paraInput(v)}" inputmode="decimal" style="text-align:right"></label>`;
+          }).join('')}
+        </div>
+      </div>
       <div class="cartao"><h2>Listas de opções</h2><p class="mudo">Separe os valores por vírgula. Elas aparecem como sugestões nos pedidos, mas também é possível digitar outro valor.</p>
         <div class="grade">
           <label class="campo inteiro"><span>CFOP</span><textarea name="cfop" rows="2">${esc(lista(c.cfop))}</textarea></label>
@@ -908,6 +950,9 @@ async function telaConfig() {
   $('#salvar').onclick = async () => {
     const d = lerForm($('#form-config'));
     d.peso_embalagem_padrao = numBR(d.peso_embalagem_padrao) ?? 0;
+    d.icms_uf_origem = String(d.icms_uf_origem || '').toUpperCase();
+    d.icms_aliquotas = {};
+    $$('[data-icms]').forEach((inp) => { const v = numBR(inp.value); if (v != null) d.icms_aliquotas[inp.dataset.icms] = v; });
     await tentar(() => api('/config', { metodo: 'PUT', corpo: d }), 'Configurações salvas');
     telaConfig();
   };

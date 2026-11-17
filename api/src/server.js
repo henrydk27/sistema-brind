@@ -82,6 +82,8 @@ function estornarEstoquePedido(pedidoId, motivo, responsavel) {
 // ---------------------------------------------------------------------------
 // Pedidos — leitura
 // ---------------------------------------------------------------------------
+const { calcularIcms, UFS, ALIQUOTAS_PADRAO } = require('./icms');
+
 function carregarPedido(id) {
   const p = db.prepare('SELECT * FROM pedidos WHERE id = ?').get(id);
   if (!p) falha(404, 'Pedido não encontrado');
@@ -100,6 +102,7 @@ function carregarPedido(id) {
     peso_liquido: pesoLiq,
     peso_bruto: arred(pesoLiq + pesoEmb),
   };
+  p.icms = calcularIcms(p.cliente_uf, p.totais.valor, getConfig());
   p.status_nome = STATUS[p.status]?.nome || p.status;
   p.proximos_status = (STATUS[p.status]?.proximos || []).map((s) => ({ id: s, nome: STATUS[s].nome }));
   p.historico = db.prepare('SELECT * FROM pedido_historico WHERE pedido_id = ? ORDER BY id').all(id);
@@ -242,7 +245,7 @@ api.get('/painel', (req, res) => {
   res.json({ porStatus, estoqueBaixo });
 });
 
-api.get('/config', (req, res) => res.json({ ...getConfig(), smtp_configurado: smtpConfigurado(), smtp_remetente: process.env.SMTP_FROM || process.env.SMTP_USER || null }));
+api.get('/config', (req, res) => res.json({ ...getConfig(), icms_padrao: ALIQUOTAS_PADRAO, smtp_configurado: smtpConfigurado(), smtp_remetente: process.env.SMTP_FROM || process.env.SMTP_USER || null }));
 
 api.put('/config', auth.exigirAdmin, (req, res) => {
   const b = req.body || {};
@@ -252,6 +255,21 @@ api.put('/config', auth.exigirAdmin, (req, res) => {
   for (const k of ['cfop', 'ct', 'tf', 'tm', 'frete_opcoes']) if (k in b) novo[k] = lista(b[k]);
   if ('peso_embalagem_padrao' in b) novo.peso_embalagem_padrao = num(b.peso_embalagem_padrao) ?? 0;
   if ('permitir_estoque_negativo' in b) novo.permitir_estoque_negativo = Boolean(b.permitir_estoque_negativo);
+  if ('icms_uf_origem' in b) {
+    const uf = String(b.icms_uf_origem || '').trim().toUpperCase();
+    if (!UFS.includes(uf)) falha(400, 'UF de origem do ICMS inválida');
+    novo.icms_uf_origem = uf;
+  }
+  if (b.icms_aliquotas && typeof b.icms_aliquotas === 'object') {
+    const t = {};
+    for (const uf of UFS) {
+      const v = num(b.icms_aliquotas[uf]);
+      if (v == null) continue;
+      if (v < 0 || v > 40) falha(400, `Alíquota de ICMS inválida para ${uf}`);
+      if (v !== ALIQUOTAS_PADRAO[uf]) t[uf] = v;
+    }
+    novo.icms_aliquotas = t;
+  }
   res.json(setConfig(novo));
 });
 
