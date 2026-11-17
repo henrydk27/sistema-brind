@@ -17,7 +17,39 @@ function transport() {
     secure: String(process.env.SMTP_SECURE || 'false') === 'true', // true para porta 465
     auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
     tls: { rejectUnauthorized: String(process.env.SMTP_TLS_REJECT_UNAUTHORIZED || 'true') === 'true' },
+    // Tempos curtos: sem isso o nodemailer espera minutos e o nginx devolve 504 antes de mostrar o erro real.
+    connectionTimeout: 15000,
+    greetingTimeout: 15000,
+    socketTimeout: 30000,
+    dnsTimeout: 10000,
   });
+}
+
+/** Traduz falhas comuns de SMTP em mensagens que indicam o que corrigir no .env. */
+function erroSmtp(e) {
+  const alvo = `${process.env.SMTP_HOST}:${process.env.SMTP_PORT || 587}`;
+  const seguro = String(process.env.SMTP_SECURE || 'false') === 'true';
+  const msg = String(e && e.message || e);
+  let dica;
+  if (e.code === 'ETIMEDOUT' || e.code === 'ESOCKET' && /timeout/i.test(msg) || /Greeting never received|timed out/i.test(msg)) {
+    dica = `Tempo esgotado ao conectar em ${alvo}. Verifique se a porta está liberada no firewall/provedor para a VM` +
+      (seguro ? '' : ' e se SMTP_SECURE está correto (porta 465 usa SMTP_SECURE=true; 587 usa false)') + '.';
+  } else if (e.code === 'ECONNREFUSED' || /ECONNREFUSED/.test(msg)) {
+    dica = `Conexão recusada em ${alvo}. Confira SMTP_HOST e SMTP_PORT.`;
+  } else if (e.code === 'EDNS' || e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN') {
+    dica = `Não foi possível resolver o servidor "${process.env.SMTP_HOST}". Confira SMTP_HOST e o DNS da VM.`;
+  } else if (e.code === 'EAUTH') {
+    dica = 'Usuário ou senha do SMTP recusados. Confira SMTP_USER e SMTP_PASS.';
+  } else if (/wrong version number|ssl3_get_record|unknown protocol/i.test(msg)) {
+    dica = `Tipo de conexão incorreto para ${alvo}: porta 465 usa SMTP_SECURE=true; porta 587 usa SMTP_SECURE=false.`;
+  } else if (/self[- ]signed|certificate/i.test(msg)) {
+    dica = 'Certificado do servidor SMTP não é confiável. Se for servidor interno, use SMTP_TLS_REJECT_UNAUTHORIZED=false.';
+  } else if (e.code === 'EENVELOPE' || e.responseCode >= 500) {
+    dica = 'O servidor SMTP recusou a mensagem (remetente ou destinatário). Confira SMTP_FROM e o e-mail do faturamento.';
+  }
+  const err = new Error(`Falha ao enviar o e-mail: ${dica ? dica + ' ' : ''}(detalhe: ${msg})`);
+  err.status = 502;
+  return err;
 }
 
 function enderecoCompleto(p) {
@@ -127,12 +159,17 @@ async function enviarEmail({ para, cc, assunto, html, texto }) {
     throw e;
   }
   const from = process.env.SMTP_FROM || process.env.SMTP_USER;
-  return transport().sendMail({ from, to: para, cc: cc || undefined, subject: assunto, html, text: texto });
+  try {
+    return await transport().sendMail({ from, to: para, cc: cc || undefined, subject: assunto, html, text: texto });
+  } catch (e) {
+    console.error('[smtp] falha no envio:', e.code || '', e.message);
+    throw erroSmtp(e);
+  }
 }
 
 async function testarSmtp() {
   if (!smtpConfigurado()) return { ok: false, mensagem: 'SMTP não configurado no .env' };
-  await transport().verify();
+  try { await transport().verify(); } catch (e) { return { ok: false, mensagem: erroSmtp(e).message }; }
   return { ok: true, mensagem: `Conectado em ${process.env.SMTP_HOST}:${process.env.SMTP_PORT || 587}` };
 }
 
