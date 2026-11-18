@@ -103,6 +103,11 @@ function carregarPedido(id) {
     peso_bruto: arred(pesoLiq + pesoEmb),
   };
   p.icms = calcularIcms(p.cliente_uf, p.totais.valor, getConfig());
+  if (p.icms) {
+    // Como na NF-e: ICMS calculado por item; o total é a soma dos itens.
+    for (const i of itens) i.valor_icms = arred(i.valor_total * p.icms.aliquota / 100, 2);
+    p.icms.valor_icms = arred(itens.reduce((s, i) => s + i.valor_icms, 0), 2);
+  }
   p.status_nome = STATUS[p.status]?.nome || p.status;
   p.proximos_status = (STATUS[p.status]?.proximos || []).map((s) => ({ id: s, nome: STATUS[s].nome }));
   p.historico = db.prepare('SELECT * FROM pedido_historico WHERE pedido_id = ? ORDER BY id').all(id);

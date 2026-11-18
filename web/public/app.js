@@ -128,11 +128,12 @@ function calcularIcms(ufDestino, base) {
   if (origem === destino) return { origem, destino, operacao: 'interna', aliquota: interna, valor_icms: r2(base * interna / 100) };
   const inter = SUL_SUDESTE_SEM_ES.includes(origem) && !SUL_SUDESTE_SEM_ES.includes(destino) ? 7 : 12;
   const difal = Math.max(0, r2(interna - inter));
-  return { origem, destino, operacao: 'interestadual', interestadual: inter, interna_destino: interna,
+  return { origem, destino, operacao: 'interestadual', aliquota: inter, interestadual: inter, interna_destino: interna,
     difal_aliquota: difal, valor_icms: r2(base * inter / 100), valor_difal: r2(base * difal / 100) };
 }
-function quadroIcms(uf, base) {
+function quadroIcms(uf, base, icmsItens) {
   const i = calcularIcms(uf, base);
+  if (i && icmsItens != null) i.valor_icms = icmsItens;
   if (!i) return '<p class="mudo">ICMS: informe a UF do cliente para calcular.</p>';
   if (i.operacao === 'interna') return `<div><span>ICMS (${i.origem} → ${i.destino}, interna ${pct(i.aliquota)})</span><b>${brl(i.valor_icms)}</b></div>`;
   return `<div><span>ICMS interestadual ${i.origem} → ${i.destino} (${pct(i.interestadual)})</span><b>${brl(i.valor_icms)}</b></div>
@@ -359,11 +360,13 @@ async function telaPedido(id) {
   const form = $('#form-pedido');
   function desenharItens() {
     const pesoEmb = numBR(form.peso_embalagem.value) || 0;
-    let tv = 0, tq = 0, tp = 0;
+    let tv = 0, tq = 0, tp = 0, ti = 0;
+    const aliqIcms = calcularIcms(form.cliente_uf.value, 0)?.aliquota;
     const linhas = itens.map((i, idx) => {
       const pl = (i.peso_unit || 0) * i.quantidade;
       const vt = (i.valor_unit || 0) * i.quantidade;
-      tv += vt; tq += Number(i.quantidade); tp += pl;
+      const vi = aliqIcms == null ? null : Math.round(vt * aliqIcms) / 100;
+      tv += vt; tq += Number(i.quantidade); tp += pl; ti += vi || 0;
       const semEstoque = editavelItens && i.estoque_atual !== undefined && i.estoque_atual !== null && i.quantidade > i.estoque_atual;
       return `<tr>
         <td>${esc(i.codigo || '—')}</td>
@@ -372,18 +375,19 @@ async function telaPedido(id) {
         <td>${esc(i.unidade)}</td>
         <td class="num">${editavelItens ? `<input data-idx="${idx}" data-k="quantidade" type="number" min="1" step="1" value="${i.quantidade}" style="width:75px;text-align:right">` : qtd(i.quantidade)}</td>
         <td class="num">${kg(i.peso_unit)}</td><td class="num">${kg(pl)}</td><td class="num">${brl(vt)}</td>
+        <td class="num">${vi == null ? '—' : brl(vi)}</td>
         ${editavelItens ? `<td><button type="button" class="btn link" data-remover="${idx}" title="Remover">✕</button></td>` : ''}
       </tr>`;
     }).join('');
     $('#tabela-itens').innerHTML = `
-      <thead><tr><th>Código</th><th>Descrição</th><th class="num">Valor un.</th><th>UN</th><th class="num">Qtd</th><th class="num">Peso un. (kg)</th><th class="num">Peso líq. (kg)</th><th class="num">Valor total</th>${editavelItens ? '<th></th>' : ''}</tr></thead>
-      <tbody>${linhas || `<tr><td colspan="9" class="vazio">Nenhum brinde adicionado.</td></tr>`}</tbody>`;
+      <thead><tr><th>Código</th><th>Descrição</th><th class="num">Valor un.</th><th>UN</th><th class="num">Qtd</th><th class="num">Peso un. (kg)</th><th class="num">Peso líq. (kg)</th><th class="num">Valor total</th><th class="num" title="ICMS interestadual do item">ICMS${aliqIcms == null ? '' : ` (${pct(aliqIcms)})`}</th>${editavelItens ? '<th></th>' : ''}</tr></thead>
+      <tbody>${linhas || `<tr><td colspan="10" class="vazio">Nenhum brinde adicionado.</td></tr>`}</tbody>`;
     $('#totais').innerHTML = `
       <div><span>Quantidade</span><b>${qtd(tq)}</b></div>
       <div><span>Peso líquido geral</span><b>${kg(tp)} kg</b></div>
       <div><span>Peso bruto geral</span><b>${kg(tp + pesoEmb)} kg</b></div>
       <div><span>Total geral</span><b>${brl(tv)}</b></div>`;
-    $('#icms').innerHTML = quadroIcms(form.cliente_uf.value, tv);
+    $('#icms').innerHTML = quadroIcms(form.cliente_uf.value, tv, Math.round(ti * 100) / 100);
     $$('#tabela-itens input').forEach((inp) => (inp.onchange = () => {
       const v = inp.dataset.k === 'quantidade' ? Number(inp.value) : numBR(inp.value);
       itens[inp.dataset.idx][inp.dataset.k] = v ?? 0;

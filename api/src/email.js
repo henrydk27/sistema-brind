@@ -100,6 +100,7 @@ function montarEmail(p) {
       <td ${tdn}>${kg(i.peso_unit)}</td>
       <td ${tdn}>${kg(i.peso_liquido)}</td>
       <td ${tdn}>${brl(i.valor_total)}</td>
+      <td ${tdn}>${i.valor_icms == null ? '-' : brl(i.valor_icms)}</td>
     </tr>`).join('');
 
   const html = `<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;color:#222;font-size:13px">
@@ -129,7 +130,7 @@ function montarEmail(p) {
   <table style="border-collapse:collapse;width:100%;max-width:1000px">
     <thead><tr>
       <th ${th}>CÓDIGO SUPRENS</th><th ${th}>DESCRIÇÃO</th><th ${th}>VALOR UNIDADE</th><th ${th}>UN</th>
-      <th ${th}>QUANTIDADE</th><th ${th}>PESO UNITÁRIO KG</th><th ${th}>PESO LÍQUIDO / KG</th><th ${th}>VALOR TOTAL</th>
+      <th ${th}>QUANTIDADE</th><th ${th}>PESO UNITÁRIO KG</th><th ${th}>PESO LÍQUIDO / KG</th><th ${th}>VALOR TOTAL</th><th ${th}>ICMS${p.icms ? ` ${pct(p.icms.aliquota)}` : ''}</th>
     </tr></thead>
     <tbody>${linhasItens}</tbody>
   </table>
@@ -165,7 +166,7 @@ function montarEmail(p) {
     `FRETE: ${p.frete || '-'}`,
     '',
     'ITENS:',
-    ...p.itens.map((i) => `- ${i.codigo || '-'} | ${i.descricao} | ${brl(i.valor_unit)} | ${i.unidade} | qtd ${qtd(i.quantidade)} | peso un ${kg(i.peso_unit)} | peso líq ${kg(i.peso_liquido)} | total ${brl(i.valor_total)}`),
+    ...p.itens.map((i) => `- ${i.codigo || '-'} | ${i.descricao} | ${brl(i.valor_unit)} | ${i.unidade} | qtd ${qtd(i.quantidade)} | peso un ${kg(i.peso_unit)} | peso líq ${kg(i.peso_liquido)} | total ${brl(i.valor_total)}${i.valor_icms == null ? '' : ` | ICMS ${brl(i.valor_icms)}`}`),
     '',
     `TOTAL GERAL: ${brl(p.totais.valor)}`,
     `PESO LÍQUIDO GERAL: ${kg(p.totais.peso_liquido)} kg`,
