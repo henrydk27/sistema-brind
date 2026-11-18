@@ -18,14 +18,15 @@ let USUARIO = null; // usuário logado (definido em auth.js)
 const responsavel = () => USUARIO?.nome || '';
 const ehAdmin = () => USUARIO?.perfil === 'admin';
 
-async function api(caminho, { metodo = 'GET', corpo } = {}) {
+async function api(caminho, { metodo = 'GET', corpo, arquivo, cabecalhos = {} } = {}) {
   const r = await fetch('/api' + caminho, {
     method: metodo,
     credentials: 'same-origin',
-    headers: corpo ? { 'Content-Type': 'application/json' } : {},
-    body: corpo ? JSON.stringify(corpo) : undefined,
+    headers: arquivo ? { 'Content-Type': 'application/octet-stream', ...cabecalhos } : corpo ? { 'Content-Type': 'application/json' } : {},
+    body: arquivo || (corpo ? JSON.stringify(corpo) : undefined),
   });
   if (r.status === 204) return null;
+  if (r.status === 413) throw new Error('Arquivo grande demais para o servidor (máximo 5 MB).');
   const dados = await r.json().catch(() => ({}));
   if (r.status === 401 && !caminho.startsWith('/auth/')) {
     sessaoExpirada(); // volta para a tela de login (auth.js)
@@ -141,6 +142,7 @@ function quadroIcms(uf, base, icmsItens) {
     <div><span>DIFAL (${pct(i.interna_destino)} − ${pct(i.interestadual)} = ${pct(i.difal_aliquota)})</span><b>${brl(i.valor_difal)}</b></div>`;
 }
 
+const tamanhoArquivo = (b) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`);
 const nomeStatus = (id) => STATUS_LISTA.find((s) => s.id === id)?.nome || id;
 const FLUXO = ['rascunho', 'em_separacao', 'embalado', 'pronto', 'enviado_faturamento', 'nf_emitida', 'despachado'];
 
@@ -349,12 +351,47 @@ async function telaPedido(id) {
             ${campo('rastreio', 'Código de rastreio', p.rastreio, { desabilitado: p.status === 'cancelado' })}
             <label class="campo inteiro"><span>Observações (vão no e-mail)</span><textarea name="observacoes" ${p.status === 'cancelado' ? 'disabled' : ''}>${esc(p.observacoes ?? '')}</textarea></label>
           </div>
+          <div class="anexos mt">
+            <div class="anexos-topo"><span>Nota fiscal e anexos</span>
+              ${p.id ? `<label class="btn pequeno">📎 Anexar nota fiscal<input type="file" id="anexo-arquivo" accept=".pdf,.xml,.jpg,.jpeg,.png" multiple hidden></label>` : ''}</div>
+            <div id="lista-anexos">${p.id ? '' : '<p class="mudo">Salve o pedido para poder anexar arquivos.</p>'}</div>
+            ${p.id ? '<p class="mudo pequeno">PDF (DANFE), XML, JPG ou PNG, até 5 MB cada.</p>' : ''}
+          </div>
         </div>
         ${p.id ? `<div class="cartao"><h2>Histórico</h2><ul class="historico">${p.historico.slice().reverse().map((h) => `
           <li><b>${esc(nomeStatus(h.para))}</b>${h.observacao ? ` — ${esc(h.observacao)}` : ''}<br>
           <small>${dataHora(h.criado_em)}${h.responsavel ? ` · ${esc(h.responsavel)}` : ''}</small></li>`).join('')}</ul></div>` : ''}
       </div>
     </form>`;
+
+  // ---- Anexos ----
+  if (p.id) {
+    const desenharAnexos = (lista) => {
+      $('#lista-anexos').innerHTML = lista.length ? `<ul class="lista-anexos">${lista.map((a) => `
+        <li><a href="/api/pedidos/${p.id}/anexos/${a.id}" target="_blank" rel="noopener">${/\.xml$/i.test(a.nome) ? '🧾' : '📄'} ${esc(a.nome)}</a>
+          <small>${tamanhoArquivo(a.tamanho)} · ${dataHora(a.criado_em)}${a.responsavel ? ` · ${esc(a.responsavel)}` : ''}</small>
+          <button type="button" class="btn link" data-anexo="${a.id}" title="Remover anexo">✕</button></li>`).join('')}</ul>`
+        : '<p class="mudo">Nenhum arquivo anexado.</p>';
+      $$('[data-anexo]').forEach((b) => (b.onclick = async () => {
+        const a = lista.find((x) => x.id === Number(b.dataset.anexo));
+        if (!(await confirmar('Remover anexo', `Remover o arquivo "${a.nome}" deste pedido?`, { botao: 'Remover', classe: 'perigo' }))) return;
+        const nova = await tentar(() => api(`/pedidos/${p.id}/anexos/${a.id}`, { metodo: 'DELETE' }), 'Anexo removido').catch(() => null);
+        if (nova) desenharAnexos(nova);
+      }));
+    };
+    desenharAnexos(p.anexos || []);
+    $('#anexo-arquivo').onchange = async (ev) => {
+      const arquivos = [...ev.target.files];
+      ev.target.value = '';
+      for (const arq of arquivos) {
+        if (arq.size > 5 * 1024 * 1024) { aviso(`"${arq.name}" tem mais de 5 MB`, 'erro'); continue; }
+        const nova = await tentar(() => api(`/pedidos/${p.id}/anexos`, {
+          metodo: 'POST', arquivo: arq, cabecalhos: { 'X-Nome-Arquivo': encodeURIComponent(arq.name) },
+        }), `"${arq.name}" anexado`).catch(() => null);
+        if (nova) desenharAnexos(nova);
+      }
+    };
+  }
 
   // ---- Itens ----
   const form = $('#form-pedido');

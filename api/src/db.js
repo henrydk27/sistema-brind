@@ -123,6 +123,19 @@ CREATE TABLE IF NOT EXISTS produto_imagens (
   atualizado_em TEXT NOT NULL
 );
 
+-- Arquivos anexados ao pedido (nota fiscal em PDF/XML, comprovantes). Ficam no banco e entram nos backups.
+CREATE TABLE IF NOT EXISTS pedido_anexos (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  pedido_id   INTEGER NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE,
+  nome        TEXT NOT NULL,
+  tipo        TEXT NOT NULL,
+  tamanho     INTEGER NOT NULL,
+  dados       BLOB NOT NULL,
+  responsavel TEXT,
+  criado_em   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_anexos_pedido ON pedido_anexos(pedido_id);
+
 CREATE TABLE IF NOT EXISTS config (
   chave  TEXT PRIMARY KEY,
   valor  TEXT

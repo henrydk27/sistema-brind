@@ -40,7 +40,7 @@ Rascunho → Em separação → Embalado → Pronto p/ faturar → Enviado ao fa
 | Em separação | **Dá baixa no estoque.** Voltar para Rascunho devolve os itens ao estoque. |
 | Embalado / Pronto | Informe a cubagem/volumes e confira os dados. |
 | Enviado ao faturamento | O botão **✉ Enviar ao faturamento** mostra a prévia e dispara o e-mail. Também é possível marcar como enviado manualmente, com uma observação. |
-| Nota emitida | Informe o número da NF. |
+| Nota emitida | Informe o número da NF e anexe o PDF (DANFE) e/ou o XML. |
 | Despachado | Código de rastreio opcional. |
 | Cancelado | Devolve os itens ao estoque. |
 
@@ -48,6 +48,7 @@ Rascunho → Em separação → Embalado → Pronto p/ faturar → Enviado ao fa
 - Ao marcar **"Salvar/atualizar este cliente no cadastro"**, o cliente fica disponível na busca dos próximos pedidos. A tela **Clientes** permite cadastrar e editar clientes.
 - CFOP, CT, TF, TM e frete aparecem como listas de sugestões, editáveis em Configurações, e também aceitam outro valor digitado.
 - O **peso bruto** é calculado como peso líquido + peso da embalagem. O padrão é 0,5 kg, como na planilha.
+- No card **Outras informações**, o botão **📎 Anexar nota fiscal** guarda arquivos PDF, XML, JPG ou PNG de até 5 MB no próprio pedido. Os anexos ficam no banco e entram nos backups. Quem anexou ou removeu fica registrado no histórico.
 - Todo pedido guarda um histórico de status, com data e o usuário que fez cada ação.
 
 ### Login e usuários

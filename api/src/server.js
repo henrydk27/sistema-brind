@@ -111,6 +111,7 @@ function carregarPedido(id) {
   p.status_nome = STATUS[p.status]?.nome || p.status;
   p.proximos_status = (STATUS[p.status]?.proximos || []).map((s) => ({ id: s, nome: STATUS[s].nome }));
   p.historico = db.prepare('SELECT * FROM pedido_historico WHERE pedido_id = ? ORDER BY id').all(id);
+  p.anexos = listarAnexos(id);
   p.pendencias = pendenciasFaturamento(p);
   return p;
 }
@@ -534,6 +535,70 @@ api.delete('/pedidos/:id', rota((req, res) => {
   if (p.status !== 'rascunho') falha(409, 'Só é possível excluir pedidos em Rascunho. Para os demais, use Cancelar.');
   db.prepare('DELETE FROM pedidos WHERE id = ?').run(id);
   res.status(204).end();
+}));
+
+// ---------------------------------------------------------------------------
+// Anexos do pedido (nota fiscal etc.) — envio do arquivo "cru" no corpo, nome no cabeçalho X-Nome-Arquivo.
+// ---------------------------------------------------------------------------
+const ANEXO_MAX = 5 * 1024 * 1024;
+const ANEXO_TIPOS = {
+  pdf: { tipo: 'application/pdf', inline: true, confere: (b) => b.subarray(0, 5).toString('latin1') === '%PDF-' },
+  xml: { tipo: 'application/xml', inline: false, confere: (b) => /^(\uFEFF)?\s*</.test(b.subarray(0, 64).toString('utf8')) },
+  jpg: { tipo: 'image/jpeg', inline: true, confere: (b) => b[0] === 0xff && b[1] === 0xd8 },
+  jpeg: { tipo: 'image/jpeg', inline: true, confere: (b) => b[0] === 0xff && b[1] === 0xd8 },
+  png: { tipo: 'image/png', inline: true, confere: (b) => b.subarray(1, 4).toString('latin1') === 'PNG' },
+};
+const extensao = (nome) => (String(nome).toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1];
+
+function listarAnexos(pedidoId) {
+  return db.prepare('SELECT id, nome, tipo, tamanho, responsavel, criado_em FROM pedido_anexos WHERE pedido_id = ? ORDER BY id').all(pedidoId);
+}
+
+api.post('/pedidos/:id/anexos', express.raw({ type: () => true, limit: ANEXO_MAX + 1024 }), rota((req, res) => {
+  const id = Number(req.params.id);
+  carregarPedido(id); // 404 se não existir
+  let nome;
+  try { nome = decodeURIComponent(String(req.get('X-Nome-Arquivo') || '')); } catch { nome = ''; }
+  nome = nome.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim().slice(0, 150);
+  const ext = extensao(nome);
+  const def = ANEXO_TIPOS[ext];
+  if (!nome || !def) falha(400, 'Tipo de arquivo não permitido. Envie PDF, XML, JPG ou PNG.');
+  const dados = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  if (!dados.length) falha(400, 'Arquivo vazio');
+  if (dados.length > ANEXO_MAX) falha(413, 'Arquivo maior que 5 MB');
+  if (!def.confere(dados)) falha(400, `O conteúdo do arquivo não corresponde a um ${ext.toUpperCase()} válido`);
+  transacao(() => {
+    db.prepare('INSERT INTO pedido_anexos (pedido_id, nome, tipo, tamanho, dados, responsavel, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(id, nome, def.tipo, dados.length, dados, req.usuario.nome, agora());
+    const st = db.prepare('SELECT status FROM pedidos WHERE id = ?').get(id).status;
+    historico(id, st, st, `Anexo adicionado: ${nome}`, req.usuario.nome);
+  });
+  res.status(201).json(listarAnexos(id));
+}));
+
+api.get('/pedidos/:id/anexos/:aid', (req, res) => {
+  const a = db.prepare('SELECT nome, dados FROM pedido_anexos WHERE id = ? AND pedido_id = ?').get(Number(req.params.aid), Number(req.params.id));
+  if (!a) return res.status(404).json({ erro: 'Anexo não encontrado' });
+  const def = ANEXO_TIPOS[extensao(a.nome)] || { tipo: 'application/octet-stream', inline: false };
+  const ascii = a.nome.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
+  res.setHeader('Content-Type', def.tipo);
+  res.setHeader('Content-Disposition', `${def.inline ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(a.nome)}`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
+  res.setHeader('Cache-Control', 'private, no-cache');
+  res.send(Buffer.from(a.dados));
+});
+
+api.delete('/pedidos/:id/anexos/:aid', rota((req, res) => {
+  const id = Number(req.params.id);
+  const a = db.prepare('SELECT nome FROM pedido_anexos WHERE id = ? AND pedido_id = ?').get(Number(req.params.aid), id);
+  if (!a) falha(404, 'Anexo não encontrado');
+  transacao(() => {
+    db.prepare('DELETE FROM pedido_anexos WHERE id = ?').run(Number(req.params.aid));
+    const st = db.prepare('SELECT status FROM pedidos WHERE id = ?').get(id).status;
+    historico(id, st, st, `Anexo removido: ${a.nome}`, req.usuario.nome);
+  });
+  res.json(listarAnexos(id));
 }));
 
 api.post('/pedidos/:id/status', rota((req, res) => {
